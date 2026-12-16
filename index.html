@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Two-day conference schedule across three parallel tracks.">
+  <title>Forward — Conference Schedule</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17233b;
+      --muted: #59677e;
+      --line: #dce3ed;
+      --paper: #f5f7fb;
+      --surface: #fff;
+      --accent: #315bd6;
+      --accent-soft: #edf2ff;
+      --focus: #f08b24;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button { font: inherit; }
+    button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+    .skip-link {
+      position: absolute; left: 1rem; top: -5rem; z-index: 10;
+      padding: .7rem 1rem; background: var(--ink); color: white; border-radius: 8px;
+    }
+    .skip-link:focus { top: 1rem; }
+    .hero { background: #142342; color: white; padding: 2.5rem max(1rem, calc((100% - 1120px)/2)); }
+    .eyebrow { margin: 0 0 .5rem; color: #b9c9ff; font-size: .78rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.08; letter-spacing: -.04em; }
+    .hero p:last-child { margin: .9rem 0 0; color: #d5def2; max-width: 650px; }
+    main { width: min(1120px, calc(100% - 2rem)); margin: 2rem auto 4rem; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
+    .day-switch { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .day-button {
+      border: 1px solid var(--line); border-radius: 999px; padding: .65rem 1rem;
+      color: var(--ink); background: var(--surface); font-weight: 750; cursor: pointer;
+    }
+    .day-button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: white; }
+    .hint { color: var(--muted); font-size: .9rem; margin: 0; }
+    .day-panel { margin-top: 1.2rem; }
+    .day-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    h2 { margin: 0; font-size: 1.55rem; letter-spacing: -.02em; }
+    .date { color: var(--muted); font-weight: 600; }
+    .track-headings {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: .55rem;
+    }
+    .track-heading {
+      padding: .55rem .8rem; border-radius: 9px; background: #e8edf7;
+      color: #34425d; font-size: .78rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .time-slot { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 1rem; margin-bottom: 1rem; align-items: start; }
+    .time-label { padding-top: 1rem; color: var(--muted); font-size: .88rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .sessions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .session-card {
+      min-width: 0; background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 1rem; box-shadow: 0 3px 12px rgb(28 47 82 / 4%);
+      display: flex; flex-direction: column; align-items: flex-start;
+    }
+    .track-tag { color: var(--accent); background: var(--accent-soft); border-radius: 5px; padding: .18rem .45rem; font-size: .7rem; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
+    .session-card h3 { margin: .65rem 0 .35rem; font-size: 1.02rem; line-height: 1.3; }
+    .speaker { margin: 0 0 .8rem; color: var(--muted); font-size: .88rem; }
+    .details-button {
+      margin-top: auto; padding: .45rem .7rem; border: 1px solid #cbd6eb; border-radius: 8px;
+      background: white; color: var(--accent); font-weight: 750; cursor: pointer;
+    }
+    .details-button:hover, .day-button:hover { filter: brightness(.96); }
+    .empty { min-height: 100%; display: flex; align-items: center; padding: 1rem; border: 1px dashed var(--line); border-radius: var(--radius); color: #8994a7; font-size: .88rem; }
+    .break-card { grid-column: 1 / -1; background: #f0f3f8; border: 1px dashed #cbd4e2; border-radius: 12px; padding: .8rem 1rem; color: var(--muted); }
+    dialog {
+      width: min(540px, calc(100% - 2rem)); border: 0; border-radius: 18px;
+      padding: 0; color: var(--ink); box-shadow: 0 24px 80px rgb(0 0 0 / 28%);
+    }
+    dialog::backdrop { background: rgb(10 20 40 / 65%); }
+    .dialog-content { padding: 1.5rem; }
+    .dialog-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+    .dialog-content h2 { margin: .7rem 0 .4rem; font-size: 1.6rem; }
+    .dialog-content p { color: var(--muted); }
+    .dialog-meta { display: flex; flex-wrap: wrap; gap: .5rem 1rem; font-size: .9rem; font-weight: 650; }
+    .close-button { border: 1px solid var(--line); background: white; border-radius: 8px; padding: .4rem .65rem; cursor: pointer; color: var(--ink); }
+    footer { border-top: 1px solid var(--line); padding: 1.5rem 1rem; color: var(--muted); text-align: center; font-size: .85rem; }
+    [hidden] { display: none !important; }
+
+    @media (max-width: 700px) {
+      .hero { padding: 2rem 1rem; }
+      main { width: min(100% - 1.25rem, 540px); margin-top: 1.25rem; }
+      .track-headings { display: none; }
+      .time-slot { grid-template-columns: 1fr; gap: .45rem; margin-bottom: 1.25rem; }
+      .time-label { padding: 0; font-size: .9rem; }
+      .sessions { grid-template-columns: 1fr; gap: .65rem; }
+      .session-card { padding: .9rem; }
+      .empty { min-height: 0; }
+      .toolbar { align-items: flex-start; }
+    }
+    @media (max-width: 360px) {
+      .day-button { padding: .55rem .75rem; font-size: .9rem; }
+      .session-card { padding: .8rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#schedule">Skip to conference schedule</a>
+  <header class="hero">
+    <p class="eyebrow">Forward 2027 · Technology conference</p>
+    <h1>Ideas move us forward.</h1>
+    <p>Two days of practical ideas, thoughtful conversations, and new perspectives. Explore the programme and open any session for details.</p>
+  </header>
+
+  <main id="schedule">
+    <div class="toolbar">
+      <div class="day-switch" role="group" aria-label="Choose conference day">
+        <button class="day-button" type="button" data-day="0" aria-pressed="true">Day 1 · 18 June</button>
+        <button class="day-button" type="button" data-day="1" aria-pressed="false">Day 2 · 19 June</button>
+      </div>
+      <p class="hint">Select “Session details” to learn more.</p>
+    </div>
+
+    <section class="day-panel" id="day-0" aria-labelledby="day-0-title">
+      <div class="day-heading"><h2 id="day-0-title">Thursday, 18 June</h2><span class="date">Day 1 · 9:00 AM – 4:00 PM</span></div>
+      <div class="track-headings" aria-hidden="true"><div class="track-heading">Track 1 · Build</div><div class="track-heading">Track 2 · Discover</div><div class="track-heading">Track 3 · Connect</div></div>
+      <div class="time-slot"><div class="time-label">9:00 – 9:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Opening keynote: The next wave of software</h3><p class="speaker">Maya Fernando · Main Hall</p><button class="details-button" data-session="keynote" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>Designing with responsible AI</h3><p class="speaker">Dr. Leon Park · Studio A</p><button class="details-button" data-session="responsible-ai" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Building teams that learn</h3><p class="speaker">Aisha Perera · Studio B</p><button class="details-button" data-session="learning-teams" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">10:00 – 10:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Modern APIs, made practical</h3><p class="speaker">Daniel Silva · Main Hall</p><button class="details-button" data-session="apis" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>From data to decisions</h3><p class="speaker">Nisha Raman · Studio A</p><button class="details-button" data-session="data-decisions" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Careers beyond the first role</h3><p class="speaker">Omar Jay · Studio B</p><button class="details-button" data-session="careers" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">11:00 – 11:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Shipping accessible interfaces</h3><p class="speaker">Elena Cruz · Main Hall</p><button class="details-button" data-session="accessibility" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>Small models, big opportunities</h3><p class="speaker">Ravi Menon · Studio A</p><button class="details-button" data-session="small-models" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Community-led innovation</h3><p class="speaker">Sofia Ali · Studio B</p><button class="details-button" data-session="community" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">12:00 – 1:00</div><div class="sessions"><div class="break-card">Lunch break · Networking in the exhibition space</div></div></div>
+      <div class="time-slot"><div class="time-label">1:00 – 1:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Cloud-native patterns in practice</h3><p class="speaker">Ben Thomas · Main Hall</p><button class="details-button" data-session="cloud-native" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>Trustworthy machine learning</h3><p class="speaker">Dr. Priya Shah · Studio A</p><button class="details-button" data-session="trustworthy-ml" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Communicating technical ideas</h3><p class="speaker">Hana Lee · Studio B</p><button class="details-button" data-session="communication" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">2:00 – 2:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Testing for confidence</h3><p class="speaker">Noah Kim · Main Hall</p><button class="details-button" data-session="testing" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>What makes a useful AI agent?</h3><p class="speaker">Mira Das · Studio A</p><button class="details-button" data-session="agents" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Mentorship roundtable</h3><p class="speaker">Community panel · Studio B</p><button class="details-button" data-session="mentorship" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">3:00 – 4:00</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">All tracks</span><h3>Day one wrap-up and open networking</h3><p class="speaker">Main Hall &amp; foyer</p><button class="details-button" data-session="wrap-day-one" type="button">Session details</button></article>
+        <div class="empty" aria-hidden="true">—</div><div class="empty" aria-hidden="true">—</div>
+      </div></div>
+    </section>
+
+    <section class="day-panel" id="day-1" aria-labelledby="day-1-title" hidden>
+      <div class="day-heading"><h2 id="day-1-title">Friday, 19 June</h2><span class="date">Day 2 · 9:00 AM – 4:00 PM</span></div>
+      <div class="track-headings" aria-hidden="true"><div class="track-heading">Track 1 · Build</div><div class="track-heading">Track 2 · Discover</div><div class="track-heading">Track 3 · Connect</div></div>
+      <div class="time-slot"><div class="time-label">9:00 – 9:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Engineering for resilient systems</h3><p class="speaker">Amir Hassan · Main Hall</p><button class="details-button" data-session="resilient" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>Practical computer vision</h3><p class="speaker">Dr. Kate Wong · Studio A</p><button class="details-button" data-session="vision" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Inclusive product thinking</h3><p class="speaker">Lina Joseph · Studio B</p><button class="details-button" data-session="inclusive" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">10:00 – 10:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Developer experience that scales</h3><p class="speaker">Ethan Cole · Main Hall</p><button class="details-button" data-session="devex" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>Evaluating generative AI systems</h3><p class="speaker">Zara Iqbal · Studio A</p><button class="details-button" data-session="evaluating-ai" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Turning feedback into progress</h3><p class="speaker">Lucas Martin · Studio B</p><button class="details-button" data-session="feedback" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">11:00 – 11:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Secure by design</h3><p class="speaker">Farah Noor · Main Hall</p><button class="details-button" data-session="secure-design" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>Responsible data storytelling</h3><p class="speaker">Marco Silva · Studio A</p><button class="details-button" data-session="storytelling" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Leading through change</h3><p class="speaker">Grace Chen · Studio B</p><button class="details-button" data-session="leadership" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">12:00 – 1:00</div><div class="sessions"><div class="break-card">Lunch break · Networking in the exhibition space</div></div></div>
+      <div class="time-slot"><div class="time-label">1:00 – 1:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>From prototype to production</h3><p class="speaker">Oliver Reed · Main Hall</p><button class="details-button" data-session="production" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>Agents and the future of workflows</h3><p class="speaker">Mei Tan · Studio A</p><button class="details-button" data-session="agent-workflows" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Portfolio stories that stand out</h3><p class="speaker">Ibrahim Khan · Studio B</p><button class="details-button" data-session="portfolio" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">2:00 – 2:45</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">Track 1 · Build</span><h3>Performance without guesswork</h3><p class="speaker">Chloe Evans · Main Hall</p><button class="details-button" data-session="performance" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 2 · Discover</span><h3>Research to real-world impact</h3><p class="speaker">Dr. Samira Aziz · Studio A</p><button class="details-button" data-session="research-impact" type="button">Session details</button></article>
+        <article class="session-card"><span class="track-tag">Track 3 · Connect</span><h3>Open discussion: What comes next?</h3><p class="speaker">All speakers · Studio B</p><button class="details-button" data-session="discussion" type="button">Session details</button></article>
+      </div></div>
+      <div class="time-slot"><div class="time-label">3:00 – 4:00</div><div class="sessions">
+        <article class="session-card"><span class="track-tag">All tracks</span><h3>Closing keynote and conference close</h3><p class="speaker">Maya Fernando · Main Hall</p><button class="details-button" data-session="closing" type="button">Session details</button></article>
+        <div class="empty" aria-hidden="true">—</div><div class="empty" aria-hidden="true">—</div>
+      </div></div>
+    </section>
+  </main>
+
+  <dialog id="session-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description">
+    <div class="dialog-content">
+      <div class="dialog-top">
+        <span class="track-tag" id="dialog-track">Session</span>
+        <button class="close-button" type="button" id="close-dialog" aria-label="Close session details">Close ✕</button>
+      </div>
+      <h2 id="dialog-title">Session title</h2>
+      <div class="dialog-meta"><span id="dialog-speaker"></span><span id="dialog-time"></span><span id="dialog-room"></span></div>
+      <p id="dialog-description"></p>
+    </div>
+  </dialog>
+
+  <footer>Forward 2027 · Sample conference programme · All times are local</footer>
+
+  <script>
+    const sessionInfo = {
+      "keynote": ["Opening keynote: The next wave of software", "Maya Fernando", "9:00 – 9:45 AM", "Main Hall", "Track 1 · Build", "A look at the ideas and engineering practices shaping the next generation of digital products."],
+      "responsible-ai": ["Designing with responsible AI", "Dr. Leon Park", "9:00 – 9:45 AM", "Studio A", "Track 2 · Discover", "Explore practical ways to make AI products more transparent, inclusive, and accountable."],
+      "learning-teams": ["Building teams that learn", "Aisha Perera", "9:00 – 9:45 AM", "Studio B", "Track 3 · Connect", "How teams can build habits of reflection, experimentation, and continuous improvement."],
+      "apis": ["Modern APIs, made practical", "Daniel Silva", "10:00 – 10:45 AM", "Main Hall", "Track 1 · Build", "Patterns for designing APIs that are dependable, understandable, and easy to evolve."],
+      "data-decisions": ["From data to decisions", "Nisha Raman", "10:00 – 10:45 AM", "Studio A", "Track 2 · Discover", "Turn raw information into useful decisions with clear questions and responsible analysis."],
+      "careers": ["Careers beyond the first role", "Omar Jay", "10:00 – 10:45 AM", "Studio B", "Track 3 · Connect", "A candid discussion about learning, career changes, and growing in technology."],
+      "accessibility": ["Shipping accessible interfaces", "Elena Cruz", "11:00 – 11:45 AM", "Main Hall", "Track 1 · Build", "A practical introduction to building and testing interfaces that work for more people."],
+      "small-models": ["Small models, big opportunities", "Ravi Menon", "11:00 – 11:45 AM", "Studio A", "Track 2 · Discover", "Where compact machine-learning models can deliver useful results with fewer resources."],
+      "community": ["Community-led innovation", "Sofia Ali", "11:00 – 11:45 AM", "Studio B", "Track 3 · Connect", "Learn how communities can shape better products and more meaningful technology."],
+      "cloud-native": ["Cloud-native patterns in practice", "Ben Thomas", "1:00 – 1:45 PM", "Main Hall", "Track 1 · Build", "A tour of practical patterns for deploying and operating cloud-native applications."],
+      "trustworthy-ml": ["Trustworthy machine learning", "Dr. Priya Shah", "1:00 – 1:45 PM", "Studio A", "Track 2 · Discover", "Approaches to evaluating model behaviour, monitoring risk, and communicating limitations."],
+      "communication": ["Communicating technical ideas", "Hana Lee", "1:00 – 1:45 PM", "Studio B", "Track 3 · Connect", "Make complex technical ideas easier to understand for different audiences."],
+      "testing": ["Testing for confidence", "Noah Kim", "2:00 – 2:45 PM", "Main Hall", "Track 1 · Build", "Build a balanced testing strategy that helps teams release changes with confidence."],
+      "agents": ["What makes a useful AI agent?", "Mira Das", "2:00 – 2:45 PM", "Studio A", "Track 2 · Discover", "Understand agent capabilities, boundaries, and the importance of meaningful evaluation."],
+      "mentorship": ["Mentorship roundtable", "Community panel", "2:00 – 2:45 PM", "Studio B", "Track 3 · Connect", "An open conversation about finding mentors, sharing knowledge, and supporting others."],
+      "wrap-day-one": ["Day one wrap-up and open networking", "Conference hosts", "3:00 – 4:00 PM", "Main Hall & foyer", "All tracks", "Reflect on the day, meet fellow attendees, and continue conversations across the community."],
+      "resilient": ["Engineering for resilient systems", "Amir Hassan", "9:00 – 9:45 AM", "Main Hall", "Track 1 · Build", "Design systems that can recover gracefully and remain dependable under pressure."],
+      "vision": ["Practical computer vision", "Dr. Kate Wong", "9:00 – 9:45 AM", "Studio A", "Track 2 · Discover", "Explore the lifecycle of a computer-vision project, from data preparation to evaluation."],
+      "inclusive": ["Inclusive product thinking", "Lina Joseph", "9:00 – 9:45 AM", "Studio B", "Track 3 · Connect", "Methods for bringing a wider range of user needs into product decisions."],
+      "devex": ["Developer experience that scales", "Ethan Cole", "10:00 – 10:45 AM", "Main Hall", "Track 1 · Build", "Improve developer workflows with thoughtful tools, documentation, and feedback loops."],
+      "evaluating-ai": ["Evaluating generative AI systems", "Zara Iqbal", "10:00 – 10:45 AM", "Studio A", "Track 2 · Discover", "A practical framework for testing quality, reliability, and safety in generative AI."],
+      "feedback": ["Turning feedback into progress", "Lucas Martin", "10:00 – 10:45 AM", "Studio B", "Track 3 · Connect", "Create feedback practices that lead to clear actions and measurable improvements."],
+      "secure-design": ["Secure by design", "Farah Noor", "11:00 – 11:45 AM", "Main Hall", "Track 1 · Build", "Build security into everyday engineering decisions instead of treating it as an afterthought."],
+      "storytelling": ["Responsible data storytelling", "Marco Silva", "11:00 – 11:45 AM", "Studio A", "Track 2 · Discover", "Communicate evidence clearly while respecting context, uncertainty, and privacy."],
+      "leadership": ["Leading through change", "Grace Chen", "11:00 – 11:45 AM", "Studio B", "Track 3 · Connect", "Ways to help teams navigate uncertainty and adapt with purpose."],
+      "production": ["From prototype to production", "Oliver Reed", "1:00 – 1:45 PM", "Main Hall", "Track 1 · Build", "The engineering steps that help a promising prototype become a maintainable product."],
+      "agent-workflows": ["Agents and the future of workflows", "Mei Tan", "1:00 – 1:45 PM", "Studio A", "Track 2 · Discover", "Explore where agent-based workflows can help and where human oversight remains essential."],
+      "portfolio": ["Portfolio stories that stand out", "Ibrahim Khan", "1:00 – 1:45 PM", "Studio B", "Track 3 · Connect", "Show your thinking and impact through clear, focused project stories."],
+      "performance": ["Performance without guesswork", "Chloe Evans", "2:00 – 2:45 PM", "Main Hall", "Track 1 · Build", "Use measurement and profiling to find bottlenecks before optimising."],
+      "research-impact": ["Research to real-world impact", "Dr. Samira Aziz", "2:00 – 2:45 PM", "Studio A", "Track 2 · Discover", "Discuss the path from a research question to a useful, evaluated real-world outcome."],
+      "discussion": ["Open discussion: What comes next?", "All speakers", "2:00 – 2:45 PM", "Studio B", "Track 3 · Connect", "Join conference speakers for an audience-led conversation about emerging opportunities."],
+      "closing": ["Closing keynote and conference close", "Maya Fernando", "3:00 – 4:00 PM", "Main Hall", "All tracks", "Bring the conference together with final reflections, key takeaways, and next steps."]
+    };
+
+    const dayButtons = [...document.querySelectorAll(".day-button")];
+    const panels = [...document.querySelectorAll(".day-panel")];
+    dayButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        const selected = Number(button.dataset.day);
+        dayButtons.forEach((item, index) => item.setAttribute("aria-pressed", String(index === selected)));
+        panels.forEach((panel, index) => panel.hidden = index !== selected);
+        document.getElementById(`day-${selected}-title`).setAttribute("tabindex", "-1");
+        document.getElementById(`day-${selected}-title`).focus();
+      });
+    });
+
+    const dialog = document.getElementById("session-dialog");
+    const closeButton = document.getElementById("close-dialog");
+    let opener = null;
+    document.querySelectorAll("[data-session]").forEach(button => {
+      button.addEventListener("click", () => {
+        const details = sessionInfo[button.dataset.session];
+        if (!details) return;
+        opener = button;
+        document.getElementById("dialog-title").textContent = details[0];
+        document.getElementById("dialog-speaker").textContent = details[1];
+        document.getElementById("dialog-time").textContent = details[2];
+        document.getElementById("dialog-room").textContent = details[3];
+        document.getElementById("dialog-track").textContent = details[4];
+        document.getElementById("dialog-description").textContent = details[5];
+        dialog.showModal();
+        closeButton.focus();
+      });
+    });
+    closeButton.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      if (opener) opener.focus();
+    });
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog) dialog.close();
+    });
+  </script>
+</body>
+</html>
